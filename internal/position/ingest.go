@@ -46,7 +46,11 @@ func (ingester *Ingester) Ingest(observation model.PositionObservation, received
 		observation.ID = model.NewEventID()
 	}
 	distance := DistanceMeters(observation.Latitude, observation.Longitude, deployment.Anchor.Latitude, deployment.Anchor.Longitude)
-	isCurrent := observation.BeaconID == deployment.BeaconID
+	// An observation only governs the live anchor while it belongs to the
+	// current deployment generation. Backfilled reports captured before a
+	// redeploy carry the prior deployment id/epoch, so they must stay in the
+	// old deployment's history instead of being judged against the new anchor.
+	isCurrent := observation.SameDeployment(deployment)
 	ingester.mu.Lock()
 	ingester.history[observation.DeploymentID] = append(ingester.history[observation.DeploymentID], observation)
 	if isCurrent {
