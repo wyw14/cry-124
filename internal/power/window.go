@@ -29,7 +29,7 @@ func (window *RecoveryWindow) Observe(at time.Time) bool {
 	if len(window.times) > window.required {
 		window.times = append([]time.Time(nil), window.times[len(window.times)-window.required:]...)
 	}
-	return len(window.times) > 0
+	return len(window.times) >= window.required
 }
 
 func (window *RecoveryWindow) Reset() {

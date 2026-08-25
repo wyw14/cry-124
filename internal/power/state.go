@@ -71,10 +71,32 @@ func (controller *Controller) Evaluate(sample model.PowerSample) model.PowerPlan
 	case sample.Battery <= controller.policy.EnterConserving:
 		nextMode = model.PowerConserving
 		window.Reset()
-	case plan.Mode != model.PowerNormal && sample.Battery > controller.policy.EnterConserving:
-		nextMode = model.PowerNormal
-	case plan.Mode == model.PowerNormal:
+	case sample.Battery > controller.policy.ExitConserving:
+		// Battery cleared the recovery threshold. Only restore full load once
+		// RecoverySamples consecutive readings stay above it, so a short-lived
+		// rebound (e.g. morning sun bouncing around the conserving band) cannot
+		// restart the lamp, AIS and outage state only to drop again seconds
+		// later. While recovery is being confirmed a degraded beacon holds in
+		// conserving rather than flipping straight to normal.
+		if plan.Mode == model.PowerNormal {
+			nextMode = model.PowerNormal
+			window.Reset()
+		} else if window.Observe(sample.ObservedAt) {
+			nextMode = model.PowerNormal
+		} else {
+			nextMode = model.PowerConserving
+		}
+	default:
+		// Hysteresis gap between the conserving entry (EnterConserving) and the
+		// recovery exit (ExitConserving) thresholds: the rebound has not cleared
+		// the exit threshold, so hold the current load instead of restoring full
+		// load. Discard any partial recovery window so a rebound must be
+		// sustained from scratch. A normal beacon stays normal here (re-entering
+		// conserving only when the battery drops back through EnterConserving).
 		window.Reset()
+		if plan.Mode != model.PowerNormal {
+			nextMode = model.PowerConserving
+		}
 	}
 	if nextMode != plan.Mode || plan.Revision == "" {
 		plan = planForMode(sample.BeaconID, nextMode, window.Count(), sample.ObservedAt)
