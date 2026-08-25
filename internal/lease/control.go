@@ -23,21 +23,16 @@ func (manager *ControlManager) Acquire(request model.TakeoverRequest, at time.Ti
 		return model.ControlLease{}, fmt.Errorf("beacon, owner and positive ttl are required")
 	}
 	manager.mu.Lock()
+	defer manager.mu.Unlock()
 	current := manager.leases[request.BeaconID]
 	if current.Active(at) && current.Owner != request.Owner {
-		manager.mu.Unlock()
 		return current, fmt.Errorf("control owned by %s", current.Owner)
 	}
 	if current.Active(at) && current.Owner == request.Owner {
 		current.ExpiresAt = at.Add(request.TTL).UTC()
 		manager.leases[request.BeaconID] = current
-		manager.mu.Unlock()
 		return current, nil
 	}
-	manager.mu.Unlock()
-	time.Sleep(5 * time.Millisecond)
-	manager.mu.Lock()
-	defer manager.mu.Unlock()
 	manager.nextTokens[request.BeaconID]++
 	lease := model.ControlLease{
 		ID: model.NewLeaseID(), BeaconID: request.BeaconID, Owner: request.Owner,
