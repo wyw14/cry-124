@@ -19,9 +19,8 @@ func NewPhaseCache() *PhaseCache {
 
 func (cache *PhaseCache) Bind(beaconID model.BeaconID, program model.FlashProgram) {
 	cache.mu.Lock()
-	if existingID := cache.byBeacon[beaconID]; existingID != "" {
-		program.Clock = cache.programs[existingID].Clock
-	}
+	// A superseding activation keeps the program's current clock snapshot; the
+	// prior program remains cached for audit but must not override the new one.
 	cache.programs[program.ID] = program
 	cache.byBeacon[beaconID] = program.ID
 	cache.mu.Unlock()

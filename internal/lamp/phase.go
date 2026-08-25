@@ -32,12 +32,9 @@ func (planner *PhasePlanner) Bind(deploymentID model.DeploymentID, program model
 		DeploymentID: deploymentID, ProgramID: program.ID, Clock: program.Clock,
 		Phase: program.Phase(at),
 	}
+	// A new activation supersedes any prior binding; keep the freshly armed
+	// clock snapshot rather than carrying over a potentially stale one.
 	planner.mu.Lock()
-	if existing, ok := planner.bindings[deploymentID]; ok {
-		binding.Clock = existing.Clock
-		program.Clock = existing.Clock
-		binding.Phase = program.Phase(at)
-	}
 	planner.bindings[deploymentID] = binding
 	planner.mu.Unlock()
 	return binding, nil
